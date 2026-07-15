@@ -4,6 +4,7 @@ import com.morganiverson.livetrackresults.exceptions.FailedDependencyException;
 import com.morganiverson.livetrackresults.exceptions.NotFoundException;
 import com.morganiverson.livetrackresults.exceptions.UnauthorizedAccessException;
 import com.morganiverson.livetrackresults.rest.RestClient;
+import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.text.StringSubstitutor;
