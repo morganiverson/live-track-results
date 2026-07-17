@@ -5,7 +5,9 @@ import com.morganiverson.livetrackresults.exceptions.UnauthorizedAccessException
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.hibernate.cache.CacheException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 
@@ -13,26 +15,29 @@ import java.util.Optional;
 
 import static com.google.api.client.util.Preconditions.checkArgument;
 import static com.morganiverson.livetrackresults.config.CacheConfig.generateCacheKey;
-import static java.util.Objects.nonNull;
 
 @Service
 @Slf4j
 public class EmailAuthenticationService {
-    public  static final String EMAIL_AUTH_TOKEN_CACHE = "EMAIL_AUTH_TOKEN_CACHE";
+    public static final String EMAIL_AUTH_TOKEN_CACHE = "EMAIL_AUTH_TOKEN_CACHE";
+    public static final String VERIFICATION_EMAIL_SUBJECT = "Verification Code for Live Track Results Manager";
+    public static final String VERIFICATION_EMAIL_BODY_TEMPLATE = "Use the following verification code to complete your login/registration to Live Track Results Manager. Verification Code: %s";
+
+    @Value("${livetrackresults.verification.code.length:9}")
+    private int verificationCodeLength;
 
     @Autowired private EmailService emailService;
     @Autowired private CacheManager cacheManager;
 
     public void sendEmailAuthenticationMessage(String targetEmail, String userId) {
         checkArgument(StringUtils.isNotBlank(targetEmail), "Email must be present");
-        final String code = RandomStringUtils.secure().nextNumeric(9);
-        final String emailSubject = "Verification Code for Live Track Results Manager";
-        final String emailContent = "Use the following verification code to complete your login/registration to Live Track Results Manager. Verification Code: " + code;
+        final String code = RandomStringUtils.secure().nextNumeric(verificationCodeLength);
 
-        cacheManager.getCache(EMAIL_AUTH_TOKEN_CACHE)
-                .put(generateCacheKey(targetEmail, userId), code);
+        Optional.ofNullable(cacheManager.getCache(EMAIL_AUTH_TOKEN_CACHE))
+                .ifPresentOrElse(cache -> cache.put(generateCacheKey(targetEmail, userId), code),
+                        () -> { throw new CacheException(String.format("Cache [%s] not found",  EMAIL_AUTH_TOKEN_CACHE)); });
 
-        emailService.sendEmail(emailSubject, emailContent, targetEmail);
+        emailService.sendEmail(VERIFICATION_EMAIL_SUBJECT, String.format(VERIFICATION_EMAIL_BODY_TEMPLATE, code), targetEmail);
     }
 
     public void verifyEmailAuthenticationCode(String targetEmail, String userId, String code) {
